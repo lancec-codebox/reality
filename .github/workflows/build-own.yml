@@ -21,6 +21,14 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+      - name: Placeholder google-services.json (no Firebase project; Google features stay unused)
+        run: |
+          cat > app/google-services.json <<'JSON'
+          {"project_info":{"project_number":"000000000000","project_id":"reality-own-placeholder","storage_bucket":"reality-own-placeholder.appspot.com"},
+           "client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000000000","android_client_info":{"package_name":"com.neubofy.reality"}},
+             "oauth_client":[],"api_key":[{"current_key":"placeholder"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],
+           "configuration_version":"1"}
+          JSON
       - name: Unit tests
         run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest
       - name: Throwaway keystore (generated in this job, never stored)
