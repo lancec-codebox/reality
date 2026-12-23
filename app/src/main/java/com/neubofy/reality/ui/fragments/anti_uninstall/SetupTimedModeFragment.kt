@@ -39,9 +39,13 @@ class SetupTimedModeFragment : Fragment() {
         binding.turnOnTimed.text = "Lock for 12 Hours"
         
         binding.turnOnTimed.setOnClickListener {
+            if (com.neubofy.reality.utils.DeviceOwnerGuard.isAdbEnabled(requireContext())) {
+                Toast.makeText(requireContext(), com.neubofy.reality.utils.DeviceOwnerGuard.ADB_MESSAGE, Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Activiting Strict Mode")
-                .setMessage("Strict Mode will be enabled for 12 HOURS. You cannot turn it off or change settings during this time (except in Maintenance Window 00:00-00:10).")
+                .setMessage("Strict Mode will be enabled for 12 HOURS. You cannot turn it off or change settings during this time (except in the daily unlock window, 04:00-04:10 by default).")
                 .setPositiveButton("Enable Lock") { _, _ ->
                      enable12HourLock()
                 }

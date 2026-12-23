@@ -151,6 +151,9 @@ class AppBlockerService : BaseBlockingService() {
     // Only does an O(1) HashMap lookup — does NOT intercept scrolls/taps
     private val timeTickReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_TIME_TICK) {
+                com.neubofy.reality.utils.DeviceOwnerGuard.sync(applicationContext)
+            }
             if (intent?.action == Intent.ACTION_TIME_TICK && isScreenOn && isBlockingActive) {
                 checkCurrentWindow()
             }
@@ -202,6 +205,12 @@ class AppBlockerService : BaseBlockingService() {
             
             lastWindowClassName = className
             lastWindowPackage = packageName
+
+            // Lock active: keep out of Developer options and package installers
+            if (com.neubofy.reality.utils.DeviceOwnerGuard.shouldBlockScreen(this, packageName, className)) {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                return
+            }
             
             // === EARLY EXIT: Skip if no protection is active ===
             // This is the key optimization - don't do ANY work unless protection is ON
@@ -677,6 +686,8 @@ class AppBlockerService : BaseBlockingService() {
         blocker.whitelistedPackages = whitelist
         
         warningConfig = savedPreferencesLoader.loadAppBlockerWarningInfo()
+
+        com.neubofy.reality.utils.DeviceOwnerGuard.sync(this)
 
         blocker.usageLimitData = savedPreferencesLoader.getUsageLimitData()
         

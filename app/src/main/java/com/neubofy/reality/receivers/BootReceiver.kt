@@ -29,6 +29,8 @@ class BootReceiver : BroadcastReceiver() {
                 TerminalLogger.log("BOOT ERROR: Failed to reschedule alarms: ${e.message}")
             }
             
+            com.neubofy.reality.utils.DeviceOwnerGuard.sync(context)
+
             // Note: AccessibilityService cannot be started directly via startService
             // It must be enabled by user. Event-driven triggers keep things running.
         }

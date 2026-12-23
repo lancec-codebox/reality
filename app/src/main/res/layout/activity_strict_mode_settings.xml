@@ -432,12 +432,20 @@
                 app:cornerRadius="28dp"
                 android:layout_marginBottom="12dp" />
 
-            <!-- Forgot Password Button -->
+            <!-- Daily unlock window -->
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnForgotPassword"
+                android:id="@+id/btnUnlockWindow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Forgot Password?"
+                android:text="Daily unlock window"
+                style="@style/Widget.Material3.Button.TextButton" />
+
+            <!-- Device Owner release (visible only when Device Owner) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnReleaseDeviceOwner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Remove Device Owner (only while unlocked)"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:visibility="gone" />
 

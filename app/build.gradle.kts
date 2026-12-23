@@ -225,7 +225,6 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     
     // Professional App Updater (Open Source)
-    implementation("io.github.azhon:appupdate:4.3.6")
 
     // Firebase Cloud Messaging & Crashlytics
     implementation(platform(libs.firebase.bom))

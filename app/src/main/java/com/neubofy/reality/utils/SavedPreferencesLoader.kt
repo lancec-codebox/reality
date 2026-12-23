@@ -134,7 +134,9 @@ class SavedPreferencesLoader(private val context: Context) {
         if (json.isNullOrEmpty()) return Constants.StrictModeData()
         return try {
             val type = object : TypeToken<Constants.StrictModeData>() {}.type
-            gson.fromJson(json, type) ?: Constants.StrictModeData()
+            val d: Constants.StrictModeData = gson.fromJson(json, type) ?: Constants.StrictModeData()
+            com.neubofy.reality.utils.StrictLockUtils.cachedWindowStartMinute = d.windowStartMinute
+            d
         } catch (e: Exception) { Constants.StrictModeData() }
     }
 

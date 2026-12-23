@@ -27,7 +27,7 @@ class AdminLockReceiver : DeviceAdminReceiver() {
                    "Admin permissions are locked by Strict Mode.\n" +
                    "To disable:\n" +
                    "1. Turn off Strict Mode\n" +
-                   "2. OR wait for Maintenance Window (00:00-00:10)"
+                   "2. OR wait for the daily unlock window (${com.neubofy.reality.utils.StrictLockUtils.windowText()})"
         }
         
         // Not protected - allow removal

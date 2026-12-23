@@ -1,0 +1,60 @@
+name: Build own signed APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. reality-v1.2.0-own-1)'
+        required: true
+        default: 'reality-v1.2.0-own-1'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Unit tests
+        run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest
+      - name: Throwaway keystore (generated in this job, never stored)
+        run: |
+          PW=$(openssl rand -hex 24)
+          echo "::add-mask::$PW"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storetype PKCS12 -alias reality_key \
+            -keyalg RSA -keysize 4096 -validity 3650 -storepass "$PW" -keypass "$PW" \
+            -dname "CN=Reality own build $GITHUB_RUN_ID"
+          {
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/throwaway.jks"
+            echo "KEYSTORE_PASSWORD=$PW"
+            echo "KEY_ALIAS=reality_key"
+            echo "KEY_PASSWORD=$PW"
+          } > local.properties
+      - name: Build release APK
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Collect, fingerprint, discard key
+        id: out
+        run: |
+          APK=$(find app/build_v4/outputs/apk/release -name '*.apk' | head -n 1)
+          mkdir -p dist
+          cp "$APK" dist/reality-v1.2.0-own.apk
+          cd dist && sha256sum reality-v1.2.0-own.apk > reality-v1.2.0-own.apk.sha256 && cd ..
+          BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs dist/reality-v1.2.0-own.apk | tee dist/signing-cert.txt
+          rm -f "$RUNNER_TEMP/throwaway.jks" local.properties
+          cat dist/reality-v1.2.0-own.apk.sha256
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHA=$(cut -d' ' -f1 dist/reality-v1.2.0-own.apk.sha256)
+          FP=$(grep 'certificate SHA-256' dist/signing-cert.txt | head -1 | sed 's/.*: //')
+          printf 'Own build of neubofy/Reality v1.2.0 with lock-hardening patches (see README-OWN.md).\n\nAPK sha256: %s\nSigning cert sha256: %s\n\nThe signing key was generated inside this job and discarded; every build has a different key, so nothing installs over an existing copy. Update = uninstall + reinstall while no lock runs.\n' "$SHA" "$FP" > notes.md
+          gh release create "${{ inputs.tag }}" dist/reality-v1.2.0-own.apk dist/reality-v1.2.0-own.apk.sha256 dist/signing-cert.txt \
+            --title "${{ inputs.tag }}" --notes-file notes.md

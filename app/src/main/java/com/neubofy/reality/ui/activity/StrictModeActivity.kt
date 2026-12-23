@@ -42,7 +42,6 @@ class StrictModeActivity : BaseActivity() {
     
     companion object {
         const val REQUEST_ADMIN_PERMISSION = 1001
-        const val FORGOT_PASSWORD_WAIT_MS = 24 * 60 * 60 * 1000L // 24 hours
     }
     
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -170,27 +169,15 @@ class StrictModeActivity : BaseActivity() {
                 Constants.StrictModeData.MODE_NONE -> {
                     binding.tvStatusDesc.text = "Tap below to deactivate"
                     binding.tvTimerRemaining.visibility = View.GONE
-                    binding.btnForgotPassword.visibility = View.GONE
                 }
                 Constants.StrictModeData.MODE_TIMER -> {
                     binding.tvStatusDesc.text = "Locked until timer expires"
                     binding.tvTimerRemaining.visibility = View.VISIBLE
-                    binding.btnForgotPassword.visibility = View.GONE
                     startTimerCountdown()
                 }
                 Constants.StrictModeData.MODE_PASSWORD -> {
-                    val currentTime = com.neubofy.reality.utils.InternetTime.getTime(this@StrictModeActivity)
-                    // Check if forgot password timer is active
-                    if (strictData.forgotPasswordTimerEndTime > currentTime) {
-                        binding.tvStatusDesc.text = "Forgot password cooldown active"
-                        binding.tvTimerRemaining.visibility = View.VISIBLE
-                        binding.btnForgotPassword.visibility = View.GONE
-                        startForgotPasswordCountdown()
-                    } else {
-                        binding.tvStatusDesc.text = "Enter password to deactivate"
-                        binding.tvTimerRemaining.visibility = View.GONE
-                        binding.btnForgotPassword.visibility = View.VISIBLE
-                    }
+                    binding.tvStatusDesc.text = "Enter password to deactivate (or wait for the daily unlock window, ${StrictLockUtils.windowText(strictData.windowStartMinute)})"
+                    binding.tvTimerRemaining.visibility = View.GONE
                 }
             }
             
@@ -214,7 +201,6 @@ class StrictModeActivity : BaseActivity() {
             )
             binding.tvStatusDesc.text = "Prevents you from disabling your blocks"
             binding.tvTimerRemaining.visibility = View.GONE
-            binding.btnForgotPassword.visibility = View.GONE
             
             setTogglesEnabled(true)
             
@@ -386,15 +372,39 @@ class StrictModeActivity : BaseActivity() {
             }
         }
         
-        // --- Forgot Password Button ---
-        binding.btnForgotPassword.setOnClickListener {
-            showForgotPasswordConfirmation()
+        // --- Unlock window start time ---
+        binding.btnUnlockWindow.setOnClickListener { showWindowTimeDialog() }
+
+        // --- Give up Device Owner (only shown when this app is Device Owner; refused while locked) ---
+        binding.btnReleaseDeviceOwner.visibility =
+            if (com.neubofy.reality.utils.DeviceOwnerGuard.isDeviceOwner(this)) View.VISIBLE else View.GONE
+        binding.btnReleaseDeviceOwner.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Remove Device Owner?")
+                .setMessage("Reality stops being Device Owner. The extra restrictions are lifted and you can uninstall it normally. Only possible while no lock is active.")
+                .setPositiveButton("Remove") { _, _ ->
+                    val err = com.neubofy.reality.utils.DeviceOwnerGuard.release(this)
+                    Toast.makeText(this, err ?: "Device Owner removed", Toast.LENGTH_LONG).show()
+                    binding.btnReleaseDeviceOwner.visibility =
+                        if (com.neubofy.reality.utils.DeviceOwnerGuard.isDeviceOwner(this)) View.VISIBLE else View.GONE
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
+        binding.btnUnlockWindow.text = "Daily unlock window: ${StrictLockUtils.windowText(strictData.windowStartMinute)} (tap to change)"
     }
     
     // ============== ACTIVATION FLOW ==============
     
     private fun showActivationMethodDialog() {
+        if (com.neubofy.reality.utils.DeviceOwnerGuard.isAdbEnabled(this)) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("USB debugging is on")
+                .setMessage(com.neubofy.reality.utils.DeviceOwnerGuard.ADB_MESSAGE)
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
         val options = arrayOf(
             "🔓  No Lock (Instant Deactivation)",
             "⏱️  Timer Lock (Set Duration)",
@@ -505,7 +515,6 @@ class StrictModeActivity : BaseActivity() {
                     strictData.passwordHash = hashPassword(password)
                     strictData.isEnabled = true
                     strictData.timerEndTime = 0
-                    strictData.forgotPasswordTimerEndTime = 0
                     saveSettings()
                     lifecycleScope.launch(Dispatchers.Main) {
                         updateUIState()
@@ -543,21 +552,7 @@ class StrictModeActivity : BaseActivity() {
                     }
                 }
                 Constants.StrictModeData.MODE_PASSWORD -> {
-                    // Check if forgot password cooldown is active
-                    val currentTime = com.neubofy.reality.utils.InternetTime.getTime(this@StrictModeActivity)
-                    if (strictData.forgotPasswordTimerEndTime > 0) {
-                        val remaining = strictData.forgotPasswordTimerEndTime - currentTime
-                        if (remaining <= 0) {
-                            // Cooldown finished
-                            deactivateStrictMode()
-                        } else {
-                            val hours = TimeUnit.MILLISECONDS.toHours(remaining)
-                            val mins = TimeUnit.MILLISECONDS.toMinutes(remaining) % 60
-                            Toast.makeText(this@StrictModeActivity, "Forgot password cooldown: ${hours}h ${mins}m remaining", Toast.LENGTH_SHORT).show()
-                        }
-                    } else {
-                        showPasswordVerifyDialog()
-                    }
+                    showPasswordVerifyDialog()
                 }
             }
         }
@@ -598,26 +593,45 @@ class StrictModeActivity : BaseActivity() {
             .show()
     }
     
-    private fun showForgotPasswordConfirmation() {
+    /** Change the daily unlock window start. Allowed only while no lock is active, or with the password. */
+    private fun showWindowTimeDialog() {
+        val change = {
+            val cur = strictData.windowStartMinute
+            android.app.TimePickerDialog(this, { _, h, m ->
+                strictData.windowStartMinute = h * 60 + m
+                saveSettings()
+                binding.btnUnlockWindow.text = "Daily unlock window: ${StrictLockUtils.windowText(strictData.windowStartMinute)} (tap to change)"
+                Toast.makeText(this, "Unlock window is now ${StrictLockUtils.windowText(strictData.windowStartMinute)} (10 minutes)", Toast.LENGTH_LONG).show()
+            }, cur / 60, cur % 60, true).show()
+        }
+        val locked = strictData.isEnabled && StrictLockUtils.isStrictModeActive(this) && !StrictLockUtils.isMaintenanceWindow(this)
+        if (!locked) { change(); return }
+        if (strictData.modeType != Constants.StrictModeData.MODE_PASSWORD) {
+            Toast.makeText(this, "Locked: the window can be changed only without a lock, or with the password.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val input = com.google.android.material.textfield.TextInputEditText(this).apply {
+            hint = "Enter Password"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val layout = com.google.android.material.textfield.TextInputLayout(this).apply {
+            setPadding(48, 32, 48, 32)
+            addView(input)
+        }
         MaterialAlertDialogBuilder(this)
-            .setTitle("Forgot Password?")
-            .setMessage("This will start a 24-hour waiting period. After 24 hours, Strict Mode will be automatically deactivated.\n\nAre you sure?")
-            .setPositiveButton("Start 24hr Wait") { _, _ ->
-                lifecycleScope.launch(Dispatchers.Main) {
-                    strictData.forgotPasswordTimerEndTime = com.neubofy.reality.utils.InternetTime.getTime(this@StrictModeActivity) + FORGOT_PASSWORD_WAIT_MS
-                    saveSettings()
-                    updateUIState()
-                    Toast.makeText(this@StrictModeActivity, "24-hour cooldown started", Toast.LENGTH_SHORT).show()
-                }
+            .setTitle("Password needed to change the window")
+            .setView(layout)
+            .setPositiveButton("OK") { _, _ ->
+                if (com.neubofy.reality.utils.SecurityUtils.verifyPassword(input.text.toString(), strictData.passwordHash)) change()
+                else Toast.makeText(this, "Incorrect Password", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
-    
+
     private fun deactivateStrictMode() {
         strictData.isEnabled = false
         strictData.timerEndTime = 0
-        strictData.forgotPasswordTimerEndTime = 0
         // Keep passwordHash for next activation if user wants
         saveSettings()
         lifecycleScope.launch(Dispatchers.Main) {
@@ -658,30 +672,6 @@ class StrictModeActivity : BaseActivity() {
         }.start()
     }
     
-    private suspend fun startForgotPasswordCountdown() {
-        countdownTimer?.cancel()
-        
-        val currentTime = com.neubofy.reality.utils.InternetTime.getTime(this@StrictModeActivity)
-        var remaining = strictData.forgotPasswordTimerEndTime - currentTime
-        if (remaining <= 0) {
-            deactivateStrictMode()
-            return
-        }
-        
-        countdownTimer = object : CountDownTimer(remaining, 1000) {
-            override fun onTick(millisUntilFinished: Long) {
-                val hours = TimeUnit.MILLISECONDS.toHours(millisUntilFinished)
-                val mins = TimeUnit.MILLISECONDS.toMinutes(millisUntilFinished) % 60
-                val secs = TimeUnit.MILLISECONDS.toSeconds(millisUntilFinished) % 60
-                
-                binding.tvTimerRemaining.text = String.format("%02d:%02d:%02d", hours, mins, secs)
-            }
-            
-            override fun onFinish() {
-                deactivateStrictMode()
-            }
-        }.start()
-    }
     
     // ============== HELPER FUNCTIONS ==============
     

@@ -59,8 +59,6 @@
 -keep class androidx.health.connect.** { *; }
 
 # Azhon AppUpdate
--keep class com.azhon.** { *; }
--keep class io.github.azhon.** { *; }
 
 # Reality App Specifics
 # Keep Nightly Protocol classes specifically mentioned by user as risky

@@ -62,8 +62,8 @@ class Constants {
         var passwordHash: String = "",
         var lastVerifyDate: Long = 0,
         
-        // Forgot Password: 24hr waiting period
-        var forgotPasswordTimerEndTime: Long = 0,
+        // Daily unlock window start, minutes after local midnight (default 04:00, 10 minutes long)
+        var windowStartMinute: Int = 240,
         
         // Granular Control
         var isBlocklistLocked: Boolean = true,

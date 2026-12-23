@@ -49,7 +49,7 @@ class SelectAppsActivity : BaseActivity() {
             if (allAppsSelected) {
                 // Clearing all (Removing)
                 if (!com.neubofy.reality.utils.StrictLockUtils.isModificationAllowed(this)) {
-                    Toast.makeText(this, "Removing apps locked by Strict Mode. Available 00:00-00:10.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Removing apps locked by Strict Mode. Available in the daily unlock window.", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 adapter.apps.forEach { selectedAppList.remove(it.packageName) }
@@ -182,7 +182,7 @@ class SelectAppsActivity : BaseActivity() {
 
                 // If trying to REMOVE (!checked) and NOT Allowed -> Block
                 if (!checked && !isAllowed) {
-                    Toast.makeText(this@SelectAppsActivity, "Removing apps is locked by Strict Mode. Available 00:00-00:10.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@SelectAppsActivity, "Removing apps is locked by Strict Mode. Available in the daily unlock window.", Toast.LENGTH_SHORT).show()
                     holder.check.isChecked = true // Revert
                     return@setOnCheckedChangeListener
                 }

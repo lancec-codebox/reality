@@ -64,7 +64,7 @@ class BlocklistAppsFragment : Fragment() {
             if (allAppsSelected) {
                 // Clearing all (Removing)
                 if (!StrictLockUtils.isModificationAllowedFor(requireContext(), StrictLockUtils.FeatureType.BLOCKLIST)) {
-                    Toast.makeText(requireContext(), "Removing apps locked by Strict Mode. Available during Maintenance Window (00:00-00:10).", Toast.LENGTH_LONG).show()
+                    Toast.makeText(requireContext(), "Removing apps locked by Strict Mode. Available during the daily unlock window.", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 adapter.apps.forEach { selectedAppList.remove(it.packageName) }

@@ -200,8 +200,6 @@ class MainActivity : BaseActivity() {
         
         applyFeatureToggles()
 
-        // Professional Auto-Update (7-day throttle)
-        com.neubofy.reality.utils.UpdateManager.checkForUpdates(this, silent = true)
     }
 
     override fun onIdentityUpdated() {
@@ -960,7 +958,7 @@ class MainActivity : BaseActivity() {
         sb.append("${emergencyData.usesRemaining} / ${emergencyData.maxUses} uses remaining today\n\n")
         
         sb.append("Quick Tips:\n")
-        sb.append("• Maintenance Window: 00:00 - 00:10 daily (Settings unlocked)\n")
+        sb.append("• Unlock window: ${com.neubofy.reality.utils.StrictLockUtils.windowText()} daily (Settings unlocked)\n")
         sb.append("• Emergency Mode: Grants 5 minutes of access.\n")
 
         com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
@@ -1147,7 +1145,7 @@ class MainActivity : BaseActivity() {
         }
         
         if (data.modeType == Constants.StrictModeData.MODE_TIMER) {
-            val remaining = data.timerEndTime - System.currentTimeMillis()
+            val remaining = data.timerEndTime - com.neubofy.reality.utils.SecureTimeProvider.currentTimeMillis(this)
             if (remaining > 0) {
                  val hours = remaining / (1000 * 60 * 60)
                  val mins = (remaining % (1000 * 60 * 60)) / (1000 * 60)
@@ -1172,8 +1170,7 @@ class MainActivity : BaseActivity() {
                 .setPositiveButton("Unlock") { _, _ ->
                     val entered = dialogBinding.password.text.toString()
                     // Hash the entered password and compare to stored hash
-                    val enteredHash = hashPassword(entered)
-                    if (enteredHash == data.passwordHash) {
+                    if (com.neubofy.reality.utils.SecurityUtils.verifyPassword(entered, data.passwordHash)) {
                         data.isEnabled = false
                         savedPreferencesLoader.saveStrictModeData(data)
                         sendRefreshRequest(AppBlockerService.INTENT_ACTION_REFRESH_ANTI_UNINSTALL)
@@ -1182,19 +1179,6 @@ class MainActivity : BaseActivity() {
                     } else {
                         Toast.makeText(this, "Incorrect password", Toast.LENGTH_SHORT).show()
                     }
-                }
-                .setNeutralButton("Forgot Password") { _, _ ->
-                     // Recovery: Switch to 24h Timer
-                     data.modeType = Constants.StrictModeData.MODE_TIMER
-                     data.timerEndTime = System.currentTimeMillis() + (24 * 60 * 60 * 1000L)
-                     savedPreferencesLoader.saveStrictModeData(data)
-                     
-                     MaterialAlertDialogBuilder(this)
-                         .setTitle("Recovery Mode")
-                         .setMessage("Strict Mode switched to 24-Hour Timer. You can unlock after 24 hours.")
-                         .setPositiveButton("OK", null)
-                         .show()
-                     sendRefreshRequest(AppBlockerService.INTENT_ACTION_REFRESH_ANTI_UNINSTALL)
                 }
                 .setNegativeButton("Cancel", null)
                 .show()

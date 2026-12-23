@@ -94,7 +94,7 @@ class BedtimeActivity : BaseActivity() {
     }
     
     private fun showLockedToast() {
-        Toast.makeText(this, "Locked by Strict Mode. Changes allowed 00:00-00:10.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Locked by Strict Mode. Changes allowed in the daily unlock window.", Toast.LENGTH_SHORT).show()
     }
     
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

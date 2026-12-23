@@ -6,13 +6,32 @@ import com.neubofy.reality.Constants
 
 object StrictLockUtils {
 
+    const val WINDOW_LENGTH_MINUTES = 10
+    const val DEFAULT_WINDOW_START_MINUTE = 240 // 04:00
+
+    /** Last window start read from prefs, so callers without a Context use the user's setting. */
+    @Volatile
+    var cachedWindowStartMinute: Int = DEFAULT_WINDOW_START_MINUTE
+
+    /** Pure check: is minuteOfDay inside [start, start+10), wrapping past midnight. */
+    fun isInWindow(minuteOfDay: Int, startMinute: Int): Boolean {
+        val start = ((startMinute % 1440) + 1440) % 1440
+        val delta = ((minuteOfDay - start) % 1440 + 1440) % 1440
+        return delta < WINDOW_LENGTH_MINUTES
+    }
+
+    /** "04:00" style text for the current window setting. */
+    fun windowText(startMinute: Int = cachedWindowStartMinute): String {
+        val e = (startMinute + WINDOW_LENGTH_MINUTES) % 1440
+        return "%02d:%02d-%02d:%02d".format(startMinute / 60, startMinute % 60, e / 60, e % 60)
+    }
+
     /**
-     * Checks if we are currently in the Maintenance Window (00:00 - 00:10).
+     * Checks if we are currently in the daily unlock window (default 04:00-04:10 local time).
      * During this time, EVERYTHING is unlocked (Usage and Settings).
-     * 
+     *
      * SECURITY: Uses SecureTimeProvider when context is available to resist
-     * clock manipulation. Falls back to Calendar when no context is provided
-     * (e.g., from static callers that can't pass context).
+     * clock manipulation. Falls back to Calendar when no context is provided.
      */
     fun isMaintenanceWindow(context: Context? = null): Boolean {
         val cal = if (context != null) {
@@ -21,9 +40,9 @@ object StrictLockUtils {
         } else {
             Calendar.getInstance()
         }
-        val hour = cal.get(Calendar.HOUR_OF_DAY)
-        val minute = cal.get(Calendar.MINUTE)
-        return hour == 0 && minute < 10
+        val start = if (context != null) SavedPreferencesLoader(context).getStrictModeData().windowStartMinute
+                    else cachedWindowStartMinute
+        return isInWindow(cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE), start)
     }
 
     /**
@@ -60,7 +79,7 @@ object StrictLockUtils {
      * Allowed ONLY if:
      * 1. Strict Mode is OFF
      * OR
-     * 2. It is strictly the Maintenance Window (00:00 - 00:10)
+     * 2. It is the daily unlock window (default 04:00 - 04:10)
      * 
      * Note: Emergency Mode does NOT allow modification.
      */
