@@ -11,6 +11,10 @@ Fork of neubofy/Reality v1.2.0 (GPL-3.0, licence untouched). Package com.neubofy
 6. Workflow: .github/workflows/build-own.yml (throwaway key per build, no secrets). Upstream workflows removed.
 Unchanged: timer mode, emergency-break quota, everything else.
 
+## Versions
+- own-1: BROKEN, crashes at launch (placeholder Firebase API key was rejected by FirebaseInitProvider). Uninstall it.
+- own-2: fixes that (valid-format placeholder key, crash reporting off), verified in an Android 34 emulator: launch, main screen, Strict Mode screen, password set, lock start, Chrome blocked during a session, wrong password refused, right password ends the lock, cold start after force-stop. Each build has a different signing key, so uninstall own-1 before installing own-2.
+
 ## Install (each phone)
 1. On the phone open the release page of lancec-codebox/reality in the browser, download reality-v1.2.0-own.apk, optionally compare its sha256 with the release notes.
 2. Tap the file. Android asks to allow "Install unknown apps" for that browser/Files app: allow it, install, then switch that permission off again.
