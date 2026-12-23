@@ -31,6 +31,6 @@ class WindowAndGuardTest {
         assertTrue(DeviceOwnerGuard.isInstallerPackage("com.google.android.packageinstaller"))
         assertFalse(DeviceOwnerGuard.isInstallerPackage("com.android.chrome"))
         assertTrue(DeviceOwnerGuard.isDeveloperOptionsScreen("com.android.settings", "com.android.settings.development.DevelopmentSettingsDashboardActivity"))
-        assertFalse(DeviceOwnerGuard.isDeveloperOptionsScreen("com.android.settings", "com.android.settings.Settings$WifiSettingsActivity"))
+        assertFalse(DeviceOwnerGuard.isDeveloperOptionsScreen("com.android.settings", "com.android.settings.wifi.WifiSettings"))
     }
 }
